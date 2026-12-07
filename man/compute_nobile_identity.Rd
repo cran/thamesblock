@@ -12,16 +12,16 @@ compute_nobile_identity(
 )
 }
 \arguments{
-\item{logZhatGminus1}{marginal likelihood estimate with one component less}
+\item{logZhatGminus1}{log marginal likelihood estimate with one fewer component}
 
 \item{clustermat}{the posterior sample of cluster allocations}
 
-\item{dirichlet_vec}{hyperparameter-vector of the dirichlet prior}
+\item{dirichlet_vec}{Dirichlet shapes for the exchangeable cluster labels}
 
 \item{size_dataset}{size of the data}
 }
 \value{
-estimate of the marginal likelihood for G
+estimated log marginal likelihood for G
 }
 \description{
 This function, partially copied from the thamesmix package, uses the identity
@@ -31,8 +31,8 @@ likelihood of a stochastic block model with G-1 clusters and an estimate of
 the proportion of empty components.
 }
 \details{
-NOTE: It is important to verify that an estimate of the logarithm, not an
-estimate of the negative logarithm is used.
+The identity uses log marginal likelihoods. The posterior empty-label
+probability is pooled across labels, which assumes exchangeability.
 }
 \examples{
 num_clusters = 2 # number of clusters
@@ -59,7 +59,7 @@ of components in a finite mixture. The Annals of Statistics 32(5), 2044–2073.
 Nobile, A. (2007). Bayesian finite mixtures: a note on prior specification
 and posterior computation.arXiv preprint arXiv:0711.0458.
 
-Martin Metodiev, Marie Perrot-Dockès, Guilhem Fouetilou, Pierre Latouche,
+Martin Metodiev, Marie Perrot-Dockès, Guilhem Fouetillou, Pierre Latouche,
 Adrian E. Raftery. "Simulation-consistent Estimation of the Marginal
 Likelihood for Block Models."
 }

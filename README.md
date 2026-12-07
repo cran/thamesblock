@@ -15,9 +15,9 @@ The reciprocal marginal likelihood is an essential component of Bayesian
 model choice or model averaging, and one of the core components of
 Bayes’ rule. In the context of the SBM, for example, it can be used to
 determine the optimal number of clusters. If the prior on the number of
-clusters is uniform, this optimal number of components is the number tha
-maximises the marginal likelihood (i.e., minimises the logarithm of the
-reciprocal marginal likelihood).
+clusters is uniform, this optimal number of components is the number
+that maximises the marginal likelihood (i.e., minimises the logarithm of
+the reciprocal marginal likelihood).
 
 ## Installation
 
@@ -31,9 +31,8 @@ pak::pak("m-metodiev/thamesblock")
 
 ## Example
 
-This is a basic example of determining the optimal number of clusters in
-a SBM. It works on the following dummy-dataset, which is an adjacency
-matrix of a graph with 10 nodes and 1 edge.
+We estimate the log reciprocal marginal likelihood for a two-cluster SBM
+on an undirected graph with 10 nodes and one edge.
 
 ``` r
 library(thamesblock)
@@ -57,19 +56,12 @@ dataset
 #> [10,]    0    0    0    0    0    0    0    0    0     0
 ```
 
-To calculate the THAMES for the SBM, we need an MCMC sample. Such a
-sample needs to be computed via a MCMC sampler, e.g., a Gibbs sampler,
-in practice. For this example, the following sample is provided. Each
-row corresponds to one draw from the MCMC distribution. Each column
-corresponds to a datapoint. The entries corresponds to cluster
-allocations, which each indicate the cluster of a data point. In this
-example, we want to compute the reciprocal marginal likelihood of the
-SBM with 2 clusters, so the values of the sample are between 0
-(cluster 1) and 2 (cluster 2).
+THAMES takes a matrix of posterior allocations. Each row is a draw, each
+column is a node, and the two cluster labels are 0 and 1. We use six
+illustrative draws here.
 
 ``` r
 num_clusters = 2 # number of clusters
-iterations = 6 # size of the MCMC sample
 clustermat = rbind(c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
 c(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -86,80 +78,37 @@ clustermat
 #> [6,]    1    0    0    0    1    0    0    1    0     0
 ```
 
-A function that computes the un-normalised log-posterior values of the
-MCMC sample (the sum of the log-prior plus the loglikelihood) is given
-below. It should be noted that the functions implemented in this example
-are quite slow, and that they should be implemented in Rcpp for optimal
-performance.
+For each allocation `z`, `logpost()` returns the collapsed log joint
+probability of the graph and `z`. We integrate out the cluster
+proportions under a Dirichlet(1, 1) prior and the probability of an edge
+in each unordered cluster pair under an independent Beta(1, 1) prior.
 
 ``` r
+logpost <- function(clustermat) {
+  alpha <- rep(1, num_clusters)
+  apply(as.matrix(clustermat), 1L, function(z) {
+    cluster <- as.integer(z) + 1L
+    sizes <- tabulate(cluster, nbins = num_clusters)
+    log_prior <- lgamma(sum(alpha)) - lgamma(sum(alpha) + length(z)) +
+      sum(lgamma(alpha + sizes) - lgamma(alpha))
 
-
-# should be implemented in Rcpp for optimal performance
-
-logprior = function(clustermat){
-dirichlet_hyperparameter_vector = rep(1, num_clusters)
-logprior_values = numeric(iterations)
-
-for(iter in (1:iterations)){
-update_dirichlet_hyperparameter_vector = numeric(num_clusters)
-for(cluster_index in 0:(num_clusters-1)){
- update_dirichlet_hyperparameter_vector[cluster_index + 1] =
-   dirichlet_hyperparameter_vector[cluster_index + 1] +
-   sum(clustermat[iter,] == cluster_index)
- }
- logprior_values[iter] = lgamma(sum(dirichlet_hyperparameter_vector)) +
- sum(lgamma(dirichlet_hyperparameter_vector)) -
- lgamma(sum(update_dirichlet_hyperparameter_vector)) -
- sum(lgamma(update_dirichlet_hyperparameter_vector))
- }
-   return(logprior_values)
-   }
-
-loglik = function(clustermat){
-alpha_hyperparameters = matrix(1, nrow=num_clusters, ncol=num_clusters)
-beta_hyperparameters = matrix(1, nrow=num_clusters, ncol=num_clusters)
-loglik_values = numeric(iterations)
-for(iter in iterations){
-updated_alpha_hyperparameters = matrix(nrow=num_clusters, ncol=num_clusters)
-updated_beta_hyperparameters = matrix(nrow=num_clusters, ncol=num_clusters)
-for(cluster_index_1 in 0:(num_clusters-1)){
- for(cluster_index_2 in 0:(num_clusters-1)){
-   updated_alpha_hyperparameters[cluster_index_1 + 1,
-                                 cluster_index_2 + 1] =
-   alpha_hyperparameters[cluster_index_1 + 1,
-                           cluster_index_2 + 1] +
-   sum(dataset[which(clustermat[iter,] == cluster_index_1),
-               which(clustermat[iter,] == cluster_index_2)])
-   updated_beta_hyperparameters[cluster_index_1 + 1,
-                                 cluster_index_2 + 1] =
-       beta_hyperparameters[cluster_index_1 + 1,
-                             cluster_index_2 + 1] +
-         sum(1 - dataset[which(clustermat[iter,] == cluster_index_1),
-         which(clustermat[iter,] == cluster_index_2)])
-   loglik_values[iter] = loglik_values[iter] +
-        lgamma(alpha_hyperparameters[cluster_index_1 + 1,
-                                     cluster_index_2 + 1] +
-                  beta_hyperparameters[cluster_index_1 + 1,
-                                       cluster_index_2 + 1]) +
-       lgamma(updated_alpha_hyperparameters[cluster_index_1 + 1,
-                                           cluster_index_2 + 1]) +
-       lgamma(updated_beta_hyperparameters[cluster_index_1 + 1,
-                                           cluster_index_2 + 1]) -
-       lgamma(updated_alpha_hyperparameters[cluster_index_1 + 1,
-                                             cluster_index_2 + 1] +
-             updated_beta_hyperparameters[cluster_index_1 + 1,
-                                         cluster_index_2 + 1]) -
-       lgamma(alpha_hyperparameters[cluster_index_1 + 1,
-                                   cluster_index_2 + 1]) -
-       lgamma(beta_hyperparameters[cluster_index_1 + 1,
-                                   cluster_index_2 + 1])
-     }
-   }
- }
-return(loglik_values)
+    log_lik <- 0
+    for (r in seq_len(num_clusters)) {
+      for (s in seq.int(r, num_clusters)) {
+        block <- dataset[cluster == r, cluster == s, drop = FALSE]
+        # Within a cluster, each possible edge appears once above the diagonal.
+        dyads <- if (r == s) block[upper.tri(block)] else block
+        edges <- sum(dyads)
+        nonedges <- length(dyads) - edges
+        log_lik <- log_lik + lbeta(1 + edges, 1 + nonedges) - lbeta(1, 1)
+      }
+    }
+    log_prior + log_lik
+  })
 }
-logpost = function(clustermat) logprior(clustermat) + loglik(clustermat)
+
+logpost(clustermat)
+#> [1] -10.03320 -10.03320 -10.03320 -10.03320 -14.19750 -17.79829
 ```
 
 The THAMES can now be used. As a default, the logarithm of the
@@ -169,5 +118,11 @@ logarithm of the marginal likelihood by multiplication with minus one.
 ``` r
 thamesblock(num_clusters=num_clusters, logpost=logpost, clustermat=clustermat)
 #> $log_zhat_inv
-#> [1] 31.10264
+#> [1] 8.374971
+#> 
+#> $log_zhat_inv_U
+#> [1] 9.37819
+#> 
+#> $log_zhat_inv_L
+#> [1] 5.943104
 ```

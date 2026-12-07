@@ -27,7 +27,7 @@ thamesblock_fixed_alpha(
 \item{seed}{the seed}
 }
 \value{
-an estimator of the (reciprocal) log marginal likelihood
+an estimate of the log reciprocal marginal likelihood and its uncertainty
 }
 \description{
 Computes the THAMES for block models for a given value of alpha
